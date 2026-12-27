@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="text-center py-5">
+  <img src="{{ url_for('static', filename='logo.png') }}" alt="UITU logo" height="90" class="mb-3 rounded-circle">
+  <h1 class="display-5 fw-bold">UITU Canteen Pre-Ordering</h1>
+  <p class="lead text-muted col-md-7 mx-auto">
+    Pick your food, choose a pickup time, and skip the queue.
+  </p>
+  <a class="btn btn-dark btn-lg me-2" href="{{ url_for('auth.login') }}">Login</a>
+  <a class="btn btn-outline-dark btn-lg" href="{{ url_for('auth.register') }}">Register</a>
+</div>
+
+<div class="row text-center mt-4">
+  <div class="col-md-4 mb-3">
+    <div class="card h-100"><div class="card-body">
+      <h5>1. Browse the menu</h5>
+      <p class="text-muted mb-0">See what's available today, with prices and pictures.</p>
+    </div></div>
+  </div>
+  <div class="col-md-4 mb-3">
+    <div class="card h-100"><div class="card-body">
+      <h5>2. Choose a pickup time</h5>
+      <p class="text-muted mb-0">Order ahead for today or tomorrow in 30-minute slots.</p>
+    </div></div>
+  </div>
+  <div class="col-md-4 mb-3">
+    <div class="card h-100"><div class="card-body">
+      <h5>3. Collect and pay</h5>
+      <p class="text-muted mb-0">Track your order status and pay at the counter.</p>
+    </div></div>
+  </div>
+</div>
+{% endblock %}

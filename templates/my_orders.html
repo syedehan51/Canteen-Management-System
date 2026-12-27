@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block content %}
+<h3 class="mb-3">My Orders</h3>
+{% set colors = {"Pending": "warning", "Preparing": "info", "Ready": "success", "Collected": "secondary"} %}
+{% for d in data %}
+<div class="card mb-3">
+  <div class="card-body">
+    <div class="d-flex justify-content-between">
+      <h5 class="card-title">Order #{{ d.order.id }}</h5>
+      <span class="badge text-bg-{{ colors.get(d.order.status, 'secondary') }}">{{ d.order.status }}</span>
+    </div>
+    <p class="text-muted mb-2">
+      Pickup: {{ d.order.pickup_date.strftime("%d %b") }} at {{ d.order.pickup_slot }}<br>
+      Placed: {{ d.order.created_at|localtime }}
+    </p>
+    <ul class="mb-2">
+      {% for l in d.lines %}
+      <li>{{ l.qty }} x {{ l.name }} (Rs. {{ l.subtotal|int }})</li>
+      {% endfor %}
+    </ul>
+    <strong>Total: Rs. {{ d.total|int }}</strong>
+  </div>
+</div>
+{% else %}
+<p>You haven't placed any orders yet. <a href="{{ url_for('menu') }}">Browse the menu</a></p>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+<h3 class="mb-3">Your Cart</h3>
+{% if rows %}
+<table class="table bg-white">
+  <thead>
+    <tr><th>Item</th><th>Price</th><th>Qty</th><th>Subtotal</th><th></th></tr>
+  </thead>
+  <tbody>
+    {% for row in rows %}
+    <tr>
+      <td>{{ row.item.name }}</td>
+      <td>Rs. {{ row.item.price|int }}</td>
+      <td>{{ row.qty }}</td>
+      <td>Rs. {{ row.subtotal|int }}</td>
+      <td>
+        <form method="post" action="{{ url_for('student.remove_from_cart', item_id=row.item.id) }}">
+          <button class="btn btn-sm btn-outline-danger">Remove</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+<h5>Total: Rs. {{ total|int }}</h5>
+<a class="btn btn-dark" href="{{ url_for('student.checkout') }}">Proceed to checkout</a>
+{% else %}
+<p>Your cart is empty. <a href="{{ url_for('menu') }}">Browse the menu</a></p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h3 class="mb-0">Orders</h3>
+  <div class="btn-group btn-group-sm">
+    <a class="btn btn-{{ 'dark' if day == 'today' else 'outline-dark' }}" href="{{ url_for('admin.orders', day='today', status=status, sort=sort) }}">Today</a>
+    <a class="btn btn-{{ 'dark' if day == 'tomorrow' else 'outline-dark' }}" href="{{ url_for('admin.orders', day='tomorrow', status=status, sort=sort) }}">Tomorrow</a>
+    <a class="btn btn-{{ 'dark' if day == 'all' else 'outline-dark' }}" href="{{ url_for('admin.orders', day='all', status=status, sort=sort) }}">All</a>
+  </div>
+</div>
+
+<form method="get" action="{{ url_for('admin.orders') }}" class="d-flex flex-wrap gap-2 mb-3">
+  <input type="hidden" name="day" value="{{ day }}">
+  <input class="form-control" style="max-width: 320px;" type="search" name="q" value="{{ q }}"
+         placeholder="Search by order #, customer, item or status">
+  <select class="form-select w-auto" name="status" onchange="this.form.submit()">
+    <option value="">All statuses</option>
+    {% for s in statuses %}
+    <option value="{{ s }}" {% if status == s %}selected{% endif %}>{{ s }}</option>
+    {% endfor %}
+  </select>
+  <select class="form-select w-auto" name="sort" onchange="this.form.submit()">
+    <option value="pickup" {% if sort == 'pickup' %}selected{% endif %}>Sort: Pickup time</option>
+    <option value="newest" {% if sort == 'newest' %}selected{% endif %}>Sort: Newest first</option>
+  </select>
+  <button class="btn btn-dark">Search</button>
+  {% if q or status or sort != 'pickup' %}
+    <a class="btn btn-link" href="{{ url_for('admin.orders') }}">Clear</a>
+  {% endif %}
+</form>
+
+{% if new_orders %}
+<form method="post" action="{{ url_for('admin.mark_all_seen') }}" class="mb-3">
+  <input type="hidden" name="day" value="{{ day }}">
+  <input type="hidden" name="q" value="{{ q }}">
+  <input type="hidden" name="status" value="{{ status }}">
+  <input type="hidden" name="sort" value="{{ sort }}">
+  <button class="btn btn-sm btn-outline-danger">Mark all {{ new_orders }} new orders as seen</button>
+</form>
+{% endif %}
+
+{% set colors = {"Pending": "warning", "Preparing": "info", "Ready": "success", "Collected": "secondary"} %}
+{% set labels = {"Pending": "Start preparing", "Preparing": "Mark ready", "Ready": "Mark collected"} %}
+
+{% for d in data %}
+<div class="card mb-3">
+  <div class="card-body">
+    <div class="d-flex justify-content-between">
+      <h5 class="card-title">
+        Order #{{ d.order.id }} &middot; {{ d.customer }}
+        {% if d.is_new %}<span class="badge text-bg-danger ms-2">NEW</span>{% endif %}
+      </h5>
+      <span class="badge text-bg-{{ colors.get(d.order.status, 'secondary') }}">{{ d.order.status }}</span>
+    </div>
+    <p class="text-muted mb-2">
+      Pickup: {{ d.order.pickup_date.strftime("%d %b") }} at {{ d.order.pickup_slot }}<br>
+      Placed: {{ d.order.created_at|localtime }}
+    </p>
+    <ul class="mb-2">
+      {% for l in d.lines %}
+      <li>{{ l.qty }} x {{ l.name }}</li>
+      {% endfor %}
+    </ul>
+    <div class="d-flex justify-content-between align-items-center">
+      <strong>Total: Rs. {{ d.total|int }}</strong>
+      <div class="d-flex gap-2">
+        {% if d.is_new %}
+        <form method="post" action="{{ url_for('admin.mark_seen', order_id=d.order.id) }}">
+          <input type="hidden" name="day" value="{{ day }}">
+          <input type="hidden" name="q" value="{{ q }}">
+          <input type="hidden" name="status" value="{{ status }}">
+          <input type="hidden" name="sort" value="{{ sort }}">
+          <button class="btn btn-outline-danger btn-sm">Mark as seen</button>
+        </form>
+        {% endif %}
+        {% if d.order.status in labels %}
+        <form method="post" action="{{ url_for('admin.advance_order', order_id=d.order.id) }}">
+          <input type="hidden" name="day" value="{{ day }}">
+          <input type="hidden" name="q" value="{{ q }}">
+          <input type="hidden" name="status" value="{{ status }}">
+          <input type="hidden" name="sort" value="{{ sort }}">
+          <button class="btn btn-dark btn-sm">{{ labels[d.order.status] }}</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% else %}
+<p class="text-muted">
+  {% if q or status %}No orders match your search or filter.{% else %}No orders for this day.{% endif %}
+</p>
+{% endfor %}
+
+<a href="{{ url_for('admin.dashboard') }}">&larr; Back to dashboard</a>
+
+<script>
+  // Refresh every 30 seconds, but not while typing in the search box
+  var searchBox = document.querySelector('input[name="q"]');
+  setInterval(function () {
+    if (document.activeElement !== searchBox) { location.reload(); }
+  }, 30000);
+</script>
+{% endblock %}

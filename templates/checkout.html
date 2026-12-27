@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block content %}
+<h3 class="mb-3">Checkout</h3>
+<table class="table bg-white">
+  <thead><tr><th>Item</th><th>Qty</th><th>Subtotal</th></tr></thead>
+  <tbody>
+    {% for row in rows %}
+    <tr>
+      <td>{{ row.item.name }}</td>
+      <td>{{ row.qty }}</td>
+      <td>Rs. {{ row.subtotal|int }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+<h5 class="mb-4">Total: Rs. {{ total|int }}</h5>
+
+<form method="post" class="col-md-5 p-0">
+  <label class="form-label fw-bold">Pickup day</label>
+  <div class="mb-3">
+    <div class="form-check form-check-inline">
+      <input class="form-check-input" type="radio" name="day" id="dayToday" value="today" checked>
+      <label class="form-check-label" for="dayToday">Today ({{ today.strftime("%d %b") }})</label>
+    </div>
+    <div class="form-check form-check-inline">
+      <input class="form-check-input" type="radio" name="day" id="dayTomorrow" value="tomorrow">
+      <label class="form-check-label" for="dayTomorrow">Tomorrow ({{ tomorrow.strftime("%d %b") }})</label>
+    </div>
+  </div>
+
+  <label class="form-label fw-bold" for="slot">Pickup time</label>
+  <select class="form-select mb-3" name="slot" id="slot" required>
+    <option value="" disabled selected>Choose a time</option>
+    {% for s in slots %}
+    <option value="{{ s }}">{{ s }}</option>
+    {% endfor %}
+  </select>
+
+  <p class="text-muted small">Busy/Quiet hints are predicted by our model from past orders (demo data).</p>
+  <p class="text-muted small">Payment is made at pickup.</p>
+  <button class="btn btn-dark">Place order</button>
+  <a class="btn btn-link" href="{{ url_for('student.cart') }}">Back to cart</a>
+</form>
+<script>
+  const labels = {{ labels|tojson }};
+  function refreshLabels() {
+    const day = document.querySelector('input[name="day"]:checked').value;
+    document.querySelectorAll('#slot option').forEach(function (opt) {
+      if (!opt.value) return;
+      const label = (labels[day] || {})[opt.value];
+      opt.textContent = label ? opt.value + " (" + label + ")" : opt.value;
+    });
+  }
+  document.querySelectorAll('input[name="day"]').forEach(function (r) {
+    r.addEventListener('change', refreshLabels);
+  });
+  refreshLabels();
+</script>
+{% endblock %}
