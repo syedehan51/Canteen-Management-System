@@ -6,12 +6,15 @@ from models import db, MenuItem, Order, OrderItem
 import os
 import joblib
 import pandas as pd
+import requests
 
 student_bp = Blueprint("student", __name__)
 
 # Pickup slots every 30 minutes, 10:00 to 16:30
 SLOTS = [f"{h:02d}:{m:02d}" for h in range(10, 17) for m in (0, 30)]
 MAX_QTY = 20
+LLM_URL = "https://api.groq.com/openai/v1/chat/completions"
+LLM_MODEL =  "openai/gpt-oss-20b"   # use the model name that worked in llm_test.py
 
 SLOT_MODEL_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ml", "slot_model.joblib")
 _slot_bundle = None
@@ -177,3 +180,27 @@ def my_orders():
         data.append({"order": o, "lines": lines,
                      "total": sum(l["subtotal"] for l in lines)})
     return render_template("my_orders.html", data=data)
+
+@student_bp.route("/assistant", methods=["POST"])
+@login_required
+def assistant():
+    question = request.form.get("q", "").strip()[:300]
+    if not question:
+        return jsonify(ok=False, answer="Please type a question."), 400
+
+    items = MenuItem.query.filter(MenuItem.available == True, MenuItem.stock > 0).all()
+    menu_text = "\n".join(f"- {i.name} ({i.category}): Rs. {int(i.price)}, {i.stock} left"
+                          for i in items)
+    system = ("You are a helpful canteen assistant. Recommend items ONLY from this menu. "
+              "Keep answers short.\n" + menu_text)
+    try:
+        r = requests.post(LLM_URL,
+                          headers={"Authorization": "Bearer " + os.environ["LLM_API_KEY"]},
+                          json={"model": LLM_MODEL,
+                                "messages": [{"role": "system", "content": system},
+                                             {"role": "user", "content": question}]},
+                          timeout=20)
+        answer = r.json()["choices"][0]["message"]["content"]
+    except Exception:
+        return jsonify(ok=False, answer="The assistant is unavailable right now."), 502
+    return jsonify(ok=True, answer=answer)

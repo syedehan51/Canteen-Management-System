@@ -3,6 +3,16 @@
 <h2 class="mb-1">Today's Menu</h2>
 <p class="text-muted">Add items to your cart, then choose a pickup time at checkout.</p>
 
+<div class="card mb-4">
+  <div class="card-body">
+    <h6 class="mb-2">Ask the menu assistant</h6>
+    <div class="input-group">
+      <input id="ask-input" class="form-control" placeholder="e.g. something cheap and filling under Rs. 200">
+      <button id="ask-btn" class="btn btn-dark" type="button">Ask</button>
+    </div>
+    <p id="ask-answer" class="mt-2 mb-0 text-muted"></p>
+  </div>
+</div>
 <input id="menu-search" class="form-control mb-4" type="search"
        placeholder="Search the menu (e.g. biryani, tea, drinks)">
 <p id="no-results" class="text-muted d-none">No items match your search.</p>
@@ -30,7 +40,9 @@
         {% endif %}
         <div class="card-body d-flex flex-column">
           <div class="d-flex justify-content-between align-items-start mb-2">
-            <h5 class="card-title mb-0">{{ item.name }}</h5>
+            <h5 class="card-title mb-0">{{ item.name }}
+              {% if item.id in popular %}<span class="badge text-bg-warning ms-1">&#128293; Popular</span>{% endif %}
+            </h5>
             <span class="fw-bold text-nowrap">Rs. {{ item.price|int }}</span>
           </div>
           {% if item.stock > 0 %}
@@ -75,5 +87,18 @@
     });
     document.getElementById("no-results").classList.toggle("d-none", shown > 0);
   });
+  document.getElementById("ask-btn").addEventListener("click", function () {
+  var q = document.getElementById("ask-input").value.trim();
+  var out = document.getElementById("ask-answer");
+  if (!q) return;
+  out.textContent = "Thinking...";
+  fetch("{{ url_for('student.assistant') }}", {
+    method: "POST",
+    headers: {"Content-Type": "application/x-www-form-urlencoded"},
+    body: "q=" + encodeURIComponent(q)
+  }).then(function (r) { return r.json(); })
+    .then(function (d) { out.textContent = d.answer; })
+    .catch(function () { out.textContent = "The assistant is unavailable right now."; });
+});
 </script>
 {% endblock %}

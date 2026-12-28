@@ -1,12 +1,12 @@
 from flask import Flask, render_template, redirect, url_for, session
 from flask_login import LoginManager, login_required, current_user
 from werkzeug.security import generate_password_hash
-from sqlalchemy import text
-from models import db, MenuItem, User, Order
+from sqlalchemy import text, func
+from models import db, MenuItem, User, Order, OrderItem
 from auth import auth_bp
 from student import student_bp
 from admin import admin_bp
-from datetime import timezone, timedelta
+from datetime import timezone, timedelta, datetime
 from zoneinfo import ZoneInfo
 
 app = Flask(__name__)
@@ -78,12 +78,30 @@ def home():
         return redirect(url_for("menu"))
     return render_template("landing.html")
 
+def popular_item_ids():
+    """Best-selling available item of each category yesterday (local time)."""
+    today_local = datetime.now(LOCAL_TZ).date()
+    start_local = datetime.combine(today_local - timedelta(days=1), datetime.min.time(), tzinfo=LOCAL_TZ)
+    start = start_local.astimezone(timezone.utc).replace(tzinfo=None)
+    end = (start_local + timedelta(days=1)).astimezone(timezone.utc).replace(tzinfo=None)
+    rows = (db.session.query(OrderItem.item_id, func.sum(OrderItem.quantity))
+            .join(Order, Order.id == OrderItem.order_id)
+            .filter(Order.created_at >= start, Order.created_at < end)
+            .group_by(OrderItem.item_id).all())
+    sold = dict(rows)
+    best = {}   # category -> (units sold, item id)
+    for item in MenuItem.query.filter_by(available=True).all():
+        qty = sold.get(item.id, 0)
+        if qty > 0 and qty > best.get(item.category, (0, None))[0]:
+            best[item.category] = (qty, item.id)
+    return {item_id for qty, item_id in best.values()}
+
 @app.route("/menu")
 @login_required
 def menu():
     items = MenuItem.query.filter_by(available=True).order_by(MenuItem.category, MenuItem.name).all()
-    return render_template("menu.html", items=items, cart=session.get("cart", {}))
-
+    return render_template("menu.html", items=items, cart=session.get("cart", {}),
+                           popular=popular_item_ids())
 try:
     LOCAL_TZ = ZoneInfo("Asia/Karachi")
 except Exception:
