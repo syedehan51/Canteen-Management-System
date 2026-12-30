@@ -191,8 +191,33 @@ def assistant():
     items = MenuItem.query.filter(MenuItem.available == True, MenuItem.stock > 0).all()
     menu_text = "\n".join(f"- {i.name} ({i.category}): Rs. {int(i.price)}, {i.stock} left"
                           for i in items)
-    system = ("You are a helpful canteen assistant. Recommend items ONLY from this menu. "
-              "Keep answers short.\n" + menu_text)
+    
+    today = date.today()
+    tomorrow = today + timedelta(days=1)
+    now = datetime.now().strftime("%H:%M")
+
+    def describe(day, only_future=False):
+        labels = slot_labels(day)
+        if not labels:
+            return "no prediction available (canteen may be closed)"
+        parts = [f"{s} {lab}" for s, lab in labels.items() if not (only_future and s <= now)]
+        return ", ".join(parts) or "no slots left"
+
+    slots_text = ("Predicted crowd per pickup slot:\n"
+                  f"Today: {describe(today, True)}\n"
+                  f"Tomorrow: {describe(tomorrow)}")
+
+    system = ("You are the assistant for a university canteen pre-ordering website. "
+              "You only help with: the menu, prices, what is in stock, food suggestions, "
+              "pickup times, and how ordering works. "
+              "Recommend items ONLY from the menu below. "
+              "Busy slots mean longer waits and Quiet slots are the fastest, so suggest "
+              "Quiet slots when a student asks when to come. Use ONLY the slot information "
+              "below and never invent times. "
+              "If the question is about anything else, politely say you can only help "
+              "with the canteen menu and orders, and do not answer it. "
+              "Keep answers short.\n\nMenu:\n" + menu_text + "\n\n" + slots_text)
+    
     try:
         r = requests.post(LLM_URL,
                           headers={"Authorization": "Bearer " + os.environ["LLM_API_KEY"]},

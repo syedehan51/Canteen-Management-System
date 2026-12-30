@@ -1,8 +1,15 @@
 {% extends "base.html" %}
 {% block content %}
-<h2 class="mb-1">Today's Menu</h2>
-<p class="text-muted">Add items to your cart, then choose a pickup time at checkout.</p>
-
+<div class="menu-head">
+  <div>
+    <h2 class="mb-1">Today's Menu</h2>
+    <p class="text-muted mb-0">Add items to your cart, then choose a pickup time at checkout.</p>
+  </div>
+  <div class="search-wrap">
+    <input id="menu-search" class="search-input" type="search" autocomplete="off"
+           placeholder="Search menu">
+  </div>
+</div>
 <div class="card mb-4">
   <div class="card-body">
     <h6 class="mb-2">Ask Canteen Buddy</h6>
@@ -13,12 +20,21 @@
     <p id="ask-answer" class="mt-2 mb-0 text-muted"></p>
   </div>
 </div>
-<input id="menu-search" class="form-control mb-4" type="search"
-       placeholder="Search the menu (e.g. biryani, tea, drinks)">
+{% if items %}
+<div class="category-bar-wrap">
+  <div class="category-bar" id="category-bar">
+    <span class="pill-glider" id="pill-glider"></span>
+    {% for category, group in items|groupby("category") %}
+    <a href="#cat-{{ category|replace(' ', '-')|lower }}" class="category-pill">{{ category }}</a>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
 <p id="no-results" class="text-muted d-none">No items match your search.</p>
 
 {% for category, group in items|groupby("category") %}
-<div class="category-block">
+<div class="category-block" id="cat-{{ category|replace(' ', '-')|lower }}">
   <h4 class="category-title">{{ category }}</h4>
   <div class="row">
     {% for item in group %}
@@ -83,9 +99,12 @@
         if (match) visible++;
       });
       block.classList.toggle("d-none", visible === 0);
+      var pill = document.querySelector('.category-pill[href="#' + block.id + '"]');
+      if (pill) pill.classList.toggle("d-none", visible === 0);
       shown += visible;
     });
     document.getElementById("no-results").classList.toggle("d-none", shown > 0);
+        highlightPill();
   });
   document.getElementById("ask-btn").addEventListener("click", function () {
   var q = document.getElementById("ask-input").value.trim();
@@ -100,5 +119,101 @@
     .then(function (d) { out.textContent = d.answer; })
     .catch(function () { out.textContent = "The assistant is unavailable right now."; });
 });
+    var pills = document.querySelectorAll(".category-pill");
+  var blocks = document.querySelectorAll(".category-block");
+  var bar = document.getElementById("category-bar");
+  var glider = document.getElementById("pill-glider");
+  var gliderReady = false;
+  var lastActive = null;
+  var curLeft = 0, curRight = 0, glideTimer = null;
+
+  function setGlider(l, r) {
+    glider.style.left = l + "px";
+    glider.style.width = (r - l) + "px";
+  }
+
+  function moveGlider(pill) {
+    if (!glider) return;
+    if (!pill) { glider.style.opacity = 0; return; }
+    glider.style.opacity = 1;
+    var newLeft = pill.offsetLeft, newRight = newLeft + pill.offsetWidth;
+
+    if (!gliderReady) {                       // first placement: no animation
+      glider.style.transition = "none";
+      setGlider(newLeft, newRight);
+      glider.offsetWidth;                     // force the browser to apply it
+      glider.style.transition = "";
+      gliderReady = true;
+    } else if (newLeft !== curLeft || newRight !== curRight) {
+      clearTimeout(glideTimer);
+      if (newLeft > curLeft) setGlider(curLeft, newRight);   // moving right: right edge goes first
+      else setGlider(newLeft, curRight);                     // moving left: left edge goes first
+      glideTimer = setTimeout(function () { setGlider(newLeft, newRight); }, 140);  // rear edge follows
+    }
+    curLeft = newLeft; curRight = newRight;
+
+    if (pill !== lastActive && bar.scrollWidth > bar.clientWidth) {
+      bar.scrollTo({ left: pill.offsetLeft - (bar.clientWidth - pill.offsetWidth) / 2, behavior: "smooth" });
+    }
+    lastActive = pill;
+  }
+
+  function highlightPill() {
+    var current = null, first = null, last = null;
+    blocks.forEach(function (b) {
+      if (b.classList.contains("d-none")) return;
+      if (first === null) first = b.id;
+      last = b.id;
+      if (b.getBoundingClientRect().top <= 140) current = b.id;
+    });
+    if (window.innerHeight + window.scrollY >= document.body.scrollHeight - 2) current = last;
+    current = current || first;
+    var active = null;
+    pills.forEach(function (p) {
+      var on = p.getAttribute("href") === "#" + current;
+      p.classList.toggle("active", on);
+      if (on) active = p;
+    });
+    moveGlider(active);
+  }
+  window.addEventListener("scroll", highlightPill);
+  window.addEventListener("resize", highlightPill);
+  window.addEventListener("load", highlightPill);
+  highlightPill();
+    // Skeleton hand-off: show grey placeholder cards, then swap in the real ones
+  (function () {
+    var cards = document.querySelectorAll(".menu-card");
+    var MIN_SHOW = 450;                 // ms: keeps the skeleton visible even on a fast connection
+    var started = Date.now();
+    cards.forEach(function (card) { card.classList.add("is-loading"); });
+    cards.forEach(function (card, i) {
+      var img = card.querySelector("img");
+      new Promise(function (resolve) {
+        if (!img || img.complete) return resolve();
+        img.addEventListener("load", resolve);
+        img.addEventListener("error", resolve);
+      }).then(function () {
+        var wait = Math.max(0, MIN_SHOW - (Date.now() - started)) + Math.min(i, 8) * 70;
+        setTimeout(function () {
+          card.classList.remove("is-loading");
+          card.classList.add("is-ready");
+        }, wait);
+      });
+    });
+  })();
+
+  // Search box: longer hint once it expands
+  (function () {
+    var box = document.getElementById("menu-search");
+    box.addEventListener("focus", function () { box.placeholder = "Search the menu (e.g. biryani, tea, drinks)"; });
+    box.addEventListener("blur", function () { box.placeholder = "Search menu"; });
+  })();
+    // Press Enter in the assistant box to send the question
+  document.getElementById("ask-input").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      document.getElementById("ask-btn").click();
+    }
+  });
 </script>
 {% endblock %}
