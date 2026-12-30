@@ -12,7 +12,7 @@
 </div>
 <div class="card mb-4">
   <div class="card-body">
-    <h6 class="mb-2">Ask Canteen Buddy</h6>
+    <h6 class="mb-2">Bhook lagi hai aur confused ho? Ask Canteen Buddy</h6>
     <div class="input-group">
       <input id="ask-input" class="form-control" placeholder="e.g. something cheap and filling under Rs. 200">
       <button id="ask-btn" class="btn btn-dark" type="button">Ask</button>
@@ -87,6 +87,7 @@
 <p class="text-muted">No items are available right now.</p>
 {% endfor %}
 
+<button id="to-top" class="to-top" type="button" aria-label="Back to top">&uarr;</button>
 <script>
   document.getElementById("menu-search").addEventListener("input", function () {
     var q = this.value.trim().toLowerCase();
@@ -215,5 +216,15 @@
       document.getElementById("ask-btn").click();
     }
   });
+    // Back-to-top button
+  (function () {
+    var btn = document.getElementById("to-top");
+    window.addEventListener("scroll", function () {
+      btn.classList.toggle("show", window.scrollY > 300);
+    });
+    btn.addEventListener("click", function () {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  })();
 </script>
 {% endblock %}
