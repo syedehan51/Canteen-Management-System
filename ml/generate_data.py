@@ -20,6 +20,7 @@ BASE_DEMAND = {
     "Beef Burger": 20,
     "Beef Biryani": 22,
     "Spring Roll": 30,
+    "Chana Chaat" : 20,
     
 }
 # Monday=0 ... Saturday=5. Sunday (6) is closed.
